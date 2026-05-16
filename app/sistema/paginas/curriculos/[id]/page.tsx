@@ -1,30 +1,47 @@
-import { notFound } from "next/navigation";
-import { use } from "react";
-import { FiMail, FiPhone, FiMapPin, FiBookOpen, FiArrowLeft } from "react-icons/fi";
+"use client";
+
+import Image from "next/image";
+import { FiMail, FiPhone, FiMapPin, FiArrowLeft } from "react-icons/fi";
 import { getCurriculos } from "../../../../data/curriculos";
 import { Badge } from "../../../../components/ui/badge";
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
 import Link from "next/link";
 
-interface Params {
-  params: Promise<{
+interface CurriculoDetailPageProps {
+  params: {
     id: string;
-  }>;
+  };
 }
 
-export function generateStaticParams() {
-  const curriculos = getCurriculos();
-  return curriculos.map((curriculo) => ({ id: curriculo.id }));
-}
+export default function CurriculoDetailPage({ params }: CurriculoDetailPageProps) {
+  const { id } = params;
+  const curriculo = getCurriculos().find((item) => item.id === id) ?? null;
 
-export default function CurriculoDetailPage({ params }: Params) {
-  const { id } = use(params);
-  const curriculos = getCurriculos();
-  const curriculo = curriculos.find((item) => item.id === id);
+  if (curriculo === null) {
+    return (
+      <main className="min-h-screen bg-slate-50 px-6 py-10 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="mx-auto w-full max-w-5xl p-10 text-center">
+          <p className="text-lg text-neutral-600 dark:text-neutral-400">Carregando currículo...</p>
+        </div>
+      </main>
+    );
+  }
 
-  if (!curriculo) {
-    notFound();
+  if (curriculo === null) {
+    return (
+      <main className="min-h-screen bg-slate-50 px-6 py-10 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="mx-auto w-full max-w-5xl p-10 text-center">
+          <p className="text-lg text-neutral-600 dark:text-neutral-400">Currículo não encontrado.</p>
+          <Link
+            href="/sistema/paginas/curriculos"
+            className="mt-6 inline-flex rounded-3xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            Voltar à lista
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -90,7 +107,15 @@ export default function CurriculoDetailPage({ params }: Params) {
             </div>
             <div className="space-y-6">
               <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900">
-                <img src={curriculo.image} alt={curriculo.name} className="h-72 w-full object-cover" />
+                <div className="relative h-72 w-full">
+                  <Image
+                    src={curriculo.image}
+                    alt={curriculo.name}
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
               </div>
               <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
                 <p className="text-sm uppercase tracking-[0.24em] text-slate-500 dark:text-zinc-400">Ações</p>

@@ -1,5 +1,5 @@
 import { Nav } from "./nav";
-import { FiBriefcase, FiUsers } from "react-icons/fi";
+import { FiBriefcase } from "react-icons/fi";
 
 export function Header() {
   return (

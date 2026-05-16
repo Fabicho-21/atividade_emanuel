@@ -1,7 +1,6 @@
 "use client";
 
-import { Controller, useForm, type Resolver } from "react-hook-form";
-import { IMaskInput } from "react-imask";
+import { Controller, useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 import * as yup from "yup";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -16,6 +15,17 @@ interface RequestFormProps {
 }
 
 const today = new Date().toISOString().slice(0, 10);
+
+function formatPhone(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (!digits) return "";
+  const d1 = digits.slice(0, 2);
+  const d2 = digits.slice(2, 7);
+  const d3 = digits.slice(7, 11);
+  if (d3) return `(${d1}) ${d2}-${d3}`;
+  if (d2) return `(${d1}) ${d2}`;
+  return `(${d1}`;
+}
 
 const requestSchema = yup
   .object({
@@ -44,14 +54,43 @@ const requestSchema = yup
   })
   .required();
 
+function getValidationMessage(errors: unknown): string {
+  if (!errors || typeof errors !== "object") {
+    return "Erro de validação do formulário.";
+  }
+
+  const errorObject = errors as Record<string, unknown>;
+
+  if ("message" in errorObject && typeof errorObject.message === "string") {
+    return errorObject.message;
+  }
+
+  if (Array.isArray(errors)) {
+    for (const error of errors) {
+      const message = getValidationMessage(error);
+      if (message) return message;
+    }
+
+    return "Erro de validação do formulário.";
+  }
+
+  for (const value of Object.values(errorObject)) {
+    const message = getValidationMessage(value);
+    if (message) return message;
+  }
+
+  return "Erro de validação do formulário.";
+}
+
 export function RequestForm({ onCreate }: RequestFormProps) {
   const {
     register,
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isValid },
   } = useForm<RequestFormValues>({
+    mode: "onChange",
     resolver: yupResolver(requestSchema) as Resolver<RequestFormValues>,
     defaultValues: {
       customer: "",
@@ -69,6 +108,12 @@ export function RequestForm({ onCreate }: RequestFormProps) {
     toast.success("Pedido adicionado com sucesso.");
   }
 
+  function onInvalid(errors: FieldErrors<RequestFormValues>) {
+    toast.error("Falha na validação", {
+      description: getValidationMessage(errors),
+    });
+  }
+
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/60 dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-none">
       <div className="mb-6">
@@ -78,7 +123,7 @@ export function RequestForm({ onCreate }: RequestFormProps) {
         </p>
       </div>
 
-      <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form className="space-y-5" onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="customer">Cliente</Label>
@@ -98,13 +143,12 @@ export function RequestForm({ onCreate }: RequestFormProps) {
               control={control}
               name="phone"
               render={({ field }) => (
-                <IMaskInput
-                  mask="(00) 00000-0000"
-                  value={field.value}
-                  onAccept={(value) => field.onChange(value)}
-                  onBlur={field.onBlur}
-                  className="flex h-11 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-600 focus:ring-2 focus:ring-slate-200 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                <Input
+                  id="phone"
                   placeholder="(21) 99999-9999"
+                  value={field.value ?? ""}
+                  onChange={(event) => field.onChange(formatPhone(event.target.value))}
+                  onBlur={field.onBlur}
                 />
               )}
             />
@@ -131,7 +175,7 @@ export function RequestForm({ onCreate }: RequestFormProps) {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || !isValid}>
             Criar pedido
           </Button>
         </div>

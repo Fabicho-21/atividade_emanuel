@@ -9,6 +9,7 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { FiSearch } from "react-icons/fi";
 import Link from "next/link";
+import type { Curriculo } from "../../../types";
 
 // Hook customizado para debounce
 function useDebounce<T>(value: T, delay: number): T {
@@ -30,7 +31,16 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function CurriculosPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300); // 300ms de debounce
-  const allCurriculos = getCurriculos();
+  const [allCurriculos, setAllCurriculos] = useState<Curriculo[]>([]);
+
+  useEffect(() => {
+    setAllCurriculos(getCurriculos());
+
+    const onStorage = () => setAllCurriculos(getCurriculos());
+    window.addEventListener("storage", onStorage);
+
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const filteredCurriculos = useMemo(() => {
     if (!debouncedSearchTerm.trim()) {

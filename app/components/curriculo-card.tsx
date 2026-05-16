@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowRight, FiMail, FiPhone, FiMapPin, FiUser } from "react-icons/fi";
+import { FiArrowRight, FiMail, FiPhone, FiUser } from "react-icons/fi";
 import type { Curriculo } from "../types";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";

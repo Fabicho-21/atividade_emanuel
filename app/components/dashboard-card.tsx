@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 interface DashboardCardProps {
   value: string;
   label: string;

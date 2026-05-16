@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-import { useForm, Controller, useFieldArray, type Resolver } from "react-hook-form";
+import { useForm, Controller, useFieldArray, type FieldErrors, type Resolver } from "react-hook-form";
 import * as yup from "yup";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { IMaskInput } from "react-imask";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
@@ -13,11 +12,33 @@ import { Textarea } from "../../../../components/ui/textarea";
 import { Card } from "../../../../components/ui/card";
 import { addCurriculo } from "../../../../data/curriculos";
 import { toast } from "sonner";
+import Image from "next/image";
 import type { CurriculoFormValues } from "../../../../types";
 import { useRouter } from "next/navigation";
 
-const phoneMask = "(00) 00000-0000";
-const cpfMask = "000.000.000-00";
+function formatPhone(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (!digits) return "";
+  const d1 = digits.slice(0, 2);
+  const d2 = digits.slice(2, 7);
+  const d3 = digits.slice(7, 11);
+  if (d3) return `(${d1}) ${d2}-${d3}`;
+  if (d2) return `(${d1}) ${d2}`;
+  return `(${d1}`;
+}
+
+function formatCpf(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (!digits) return "";
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 6);
+  const p3 = digits.slice(6, 9);
+  const p4 = digits.slice(9, 11);
+  if (p4) return `${p1}.${p2}.${p3}-${p4}`;
+  if (p3) return `${p1}.${p2}.${p3}`;
+  if (p2) return `${p1}.${p2}`;
+  return p1;
+}
 
 const schema = yup.object({
   name: yup.string().trim().required("Informe o nome.").min(3, "Nome muito curto."),
@@ -49,6 +70,34 @@ const schema = yup.object({
   image: yup.mixed().notRequired(),
 });
 
+function getValidationMessage(errors: unknown): string {
+  if (!errors || typeof errors !== "object") {
+    return "Erro de validação do formulário.";
+  }
+
+  const errorObject = errors as Record<string, unknown>;
+
+  if ("message" in errorObject && typeof errorObject.message === "string") {
+    return errorObject.message;
+  }
+
+  if (Array.isArray(errors)) {
+    for (const error of errors) {
+      const message = getValidationMessage(error);
+      if (message) return message;
+    }
+
+    return "Erro de validação do formulário.";
+  }
+
+  for (const value of Object.values(errorObject)) {
+    const message = getValidationMessage(value);
+    if (message) return message;
+  }
+
+  return "Erro de validação do formulário.";
+}
+
 export default function NovoCurriculoPage() {
   const router = useRouter();
   const [preview, setPreview] = useState<string | null>(null);
@@ -58,8 +107,9 @@ export default function NovoCurriculoPage() {
     handleSubmit,
     control,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isValid },
   } = useForm<CurriculoFormValues>({
+    mode: "onChange",
     resolver: yupResolver(schema) as Resolver<CurriculoFormValues>,
     defaultValues: {
       name: "",
@@ -97,15 +147,26 @@ export default function NovoCurriculoPage() {
     const file = event.target.files?.[0];
     if (!file) {
       setPreview(null);
+      setImageDataUrl(null);
       return;
     }
-    setPreview(URL.createObjectURL(file));
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === "string") {
+        setPreview(result);
+        setImageDataUrl(result);
+      }
+    };
+    reader.readAsDataURL(file);
   }
+
+  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
 
   async function onSubmit(values: CurriculoFormValues) {
     try {
-      // Simular upload da imagem (usar uma imagem padrão por enquanto)
-      const imageUrl = preview ? "/curriculo-default.jpg" : "/curriculo-default.jpg";
+      const imageUrl = imageDataUrl ?? "/curriculo-default.jpg";
 
       const skillsArray = values.skills.split(",").map(skill => skill.trim()).filter(Boolean);
 
@@ -148,6 +209,12 @@ export default function NovoCurriculoPage() {
     }
   }
 
+  function onInvalid(errors: FieldErrors<CurriculoFormValues>) {
+    toast.error("Falha na validação", {
+      description: getValidationMessage(errors),
+    });
+  }
+
 
   return (
     <main className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
@@ -163,7 +230,7 @@ export default function NovoCurriculoPage() {
             </p>
           </div>
 
-          <form className="mt-10 space-y-6" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <form className="mt-10 space-y-6" onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">Nome</Label>
@@ -189,13 +256,12 @@ export default function NovoCurriculoPage() {
                   control={control}
                   name="phone"
                   render={({ field }) => (
-                    <IMaskInput
-                      mask={phoneMask}
-                      value={field.value}
-                      onAccept={(value) => field.onChange(value)}
-                      onBlur={field.onBlur}
-                      className="flex h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-400 dark:focus:border-primary-400 dark:focus:ring-primary-400/20"
+                    <Input
+                      id="phone"
                       placeholder="(21) 99999-9999"
+                      value={field.value ?? ""}
+                      onChange={(event) => field.onChange(formatPhone(event.target.value))}
+                      onBlur={field.onBlur}
                     />
                   )}
                 />
@@ -208,13 +274,12 @@ export default function NovoCurriculoPage() {
                   control={control}
                   name="cpf"
                   render={({ field }) => (
-                    <IMaskInput
-                      mask={cpfMask}
-                      value={field.value}
-                      onAccept={(value) => field.onChange(value)}
-                      onBlur={field.onBlur}
-                      className="flex h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-400 dark:focus:border-primary-400 dark:focus:ring-primary-400/20"
+                    <Input
+                      id="cpf"
                       placeholder="000.000.000-00"
+                      value={field.value ?? ""}
+                      onChange={(event) => field.onChange(formatCpf(event.target.value))}
+                      onBlur={field.onBlur}
                     />
                   )}
                 />
@@ -447,12 +512,14 @@ export default function NovoCurriculoPage() {
             {preview ? (
               <Card className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900">
                 <p className="text-sm text-neutral-700 dark:text-neutral-300">Pré-visualização da imagem</p>
-                <img src={preview} alt="Preview do candidato" className="mt-4 h-48 w-full rounded-lg object-cover" />
+                <div className="relative mt-4 h-48 w-full overflow-hidden rounded-lg">
+                  <Image src={preview} alt="Preview do candidato" fill className="object-cover" />
+                </div>
               </Card>
             ) : null}
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+              <Button type="submit" disabled={isSubmitting || !isValid} className="w-full sm:w-auto">
                 {isSubmitting ? "Salvando..." : "Salvar currículo"}
               </Button>
             </div>
